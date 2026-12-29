@@ -364,3 +364,12 @@ dialog::backdrop {
     display: none;
   }
 }
+
+.reading {
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 1rem;
+  font: 1rem/1.8 serif;
+}

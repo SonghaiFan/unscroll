@@ -1,0 +1,9 @@
+{
+  "apiVersion": 1,
+  "label": "视频号推荐",
+  "usage": "Live Channels only on explicit request: use the native UI to open WeChat → Discover → Channels → 推荐 and detach the player. Confirm the selected tab and explain silent window sampling. Run `unscroll scan --source wechat-live --limit 10` in a background terminal. Use native UI scrolling inside the verified detached player after each Captured message. Skip ads and stalled items, respect the limit and close only the player you opened when done. No proxy changes. Check OCR against visible titles. Never use archives as a substitute. These 8-second samples have no audio. Skip Whisper, use only visible evidence, label uncertain claims and keep times relative to the sample.",
+  "defaultLimit": 10,
+  "maxLimit": 20,
+  "sample": true,
+  "tag": "视频号采样"
+}

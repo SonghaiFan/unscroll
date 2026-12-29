@@ -1,0 +1,12 @@
+{
+  "apiVersion": 1,
+  "label": "本地视频",
+  "usage": "Other MP4 folders: `unscroll scan --source local --input \"/absolute/folder\"`.",
+  "defaultFor": "input",
+  "flags": [
+    "input",
+    "csv",
+    "author"
+  ],
+  "tag": "本地视频"
+}

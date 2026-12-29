@@ -1,0 +1,12 @@
+{
+  "apiVersion": 1,
+  "label": "小红书",
+  "usage": "Xiaohongshu: `unscroll scan --source xiaohongshu`. Requires the signed-in MCP helper and network access. If expired, launch `unscroll login xiaohongshu` and ask for manual login. Stop at restrictions. Never export cookies.",
+  "defaultFor": "scan",
+  "maxLimit": 200,
+  "flags": [
+    "batches"
+  ],
+  "bareBookmark": true,
+  "defaultLimit": 100
+}

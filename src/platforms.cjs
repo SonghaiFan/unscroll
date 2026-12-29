@@ -1,31 +1,32 @@
-// Shared by the CLI and the offline renderer, including pre-0.2 issues.
-const platforms = new Map([
-  [
-    "xiaohongshu",
-    {
-      label: "小红书",
-      valid: /^[0-9a-f]{24}$/,
-      link: (x) =>
-        "https://www.rednote.com/explore/" +
-        x.id +
-        "?xsec_token=" +
-        encodeURIComponent(x.token) +
-        "&xsec_source=",
-    },
-  ],
-  [
-    "wechat-channels",
-    { label: "视频号", valid: /^(?:\d{1,32}|[a-f0-9]{64})$/ },
-  ],
-  ["local", { label: "本地视频", valid: /^[a-f0-9]{64}$/ }],
-]);
+const legacy = require("./legacy.cjs");
+const { sourceOf } = legacy;
 function platform(x) {
-  const value = platforms.get(x.source ?? "xiaohongshu");
-  if (!value || typeof x.id !== "string" || !value.valid.test(x.id))
-    throw Error("Unknown source or invalid content ID");
-  return value;
+  if (!x.presentation) return legacy.platform(x);
+  const p = x.presentation;
+  if (
+    typeof p.label !== "string" ||
+    !p.label.trim() ||
+    typeof x.source !== "string" ||
+    !/^[a-z][a-z0-9-]{0,62}$/.test(x.source) ||
+    typeof x.id !== "string" ||
+    !x.id.trim() ||
+    x.id.length > 256 ||
+    /[\x00-\x1f]/.test(x.id)
+  )
+    throw Error("Invalid channel item");
+  if (p.url !== undefined) {
+    const u = new URL(p.url);
+    if (
+      typeof p.url !== "string" ||
+      u.protocol !== "https:" ||
+      u.username ||
+      u.password
+    )
+      throw Error("Invalid source URL");
+  }
+  return p;
 }
 function key(x) {
-  return (x.source ?? "xiaohongshu") + ":" + x.id;
+  return sourceOf(x) + ":" + x.id;
 }
-module.exports = { platform, key };
+module.exports = { platform, key, sourceOf };

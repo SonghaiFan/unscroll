@@ -58,8 +58,14 @@ export async function session(home, task) {
     server.kill();
   }
 }
-export async function collect(api, limit, batches = 5) {
+export async function collect(
+  api,
+  limit,
+  batches = 5,
+  excludedIds = new Set(),
+) {
   const unique = new Map();
+  let signed = false;
   for (let i = 0; i < batches && unique.size < limit; i++) {
     const before = unique.size;
     const { feeds } = await api("feeds/list");
@@ -71,6 +77,8 @@ export async function collect(api, limit, batches = 5) {
         unique.has(x.id)
       )
         continue;
+      signed = true;
+      if (excludedIds.has(x.id)) continue;
       unique.set(x.id, {
         id: x.id,
         title: String(x.noteCard.displayTitle || ""),
@@ -79,10 +87,9 @@ export async function collect(api, limit, batches = 5) {
       });
       if (unique.size === limit) break;
     }
-    if (before === unique.size) break;
+    if (before === unique.size && (before || !signed)) break;
   }
-  if (!unique.size)
-    throw Error("No signed feed items. Check the login window.");
+  if (!signed) throw Error("No signed feed items. Check the login window.");
   return [...unique.values()];
 }
 export async function detail(api, x) {

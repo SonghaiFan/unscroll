@@ -1,6 +1,6 @@
 const fs = require("node:fs"),
   path = require("node:path");
-const { platform, key } = require("./platforms.cjs");
+const { platform, key, sourceOf } = require("./platforms.cjs");
 const ui = (file) => path.join(__dirname, "..", "ui", file);
 const esc = (s) =>
   String(s)
@@ -38,7 +38,8 @@ module.exports = ({ date, profile }, scan, notes, entries) => {
     throw Error("Invalid issue");
   const used = new Set();
   const labels = new Set();
-  let videos = 0;
+  let videos = 0,
+    articles = 0;
   const rows = entries
     .map((entry, i) => {
       const { number: id, start, end } = entry;
@@ -49,7 +50,7 @@ module.exports = ({ date, profile }, scan, notes, entries) => {
         !x ||
         !n ||
         x.id !== n.id ||
-        (n.source ?? "xiaohongshu") !== (x.source ?? "xiaohongshu") ||
+        sourceOf(n) !== sourceOf(x) ||
         used.has(key(x))
       )
         throw Error("Invalid or repeated selection: " + id);
@@ -61,6 +62,13 @@ module.exports = ({ date, profile }, scan, notes, entries) => {
           throw Error("Missing " + k + " for #" + id);
         return esc(entry[k]);
       };
+      const kind = n.kind ?? (n.video ? "video" : "gallery");
+      if (
+        (x.kind && x.kind !== kind) ||
+        !["video", "gallery", "article"].includes(kind) ||
+        (kind === "video") !== !!n.video
+      )
+        throw Error("Mismatched content type");
       let media, control;
       if (n.video) {
         videos++;
@@ -78,12 +86,20 @@ module.exports = ({ date, profile }, scan, notes, entries) => {
           );
         media = require("./grid.cjs")(id);
         control = `<button class="play" data-t="${start}" data-end="${end}">▶　${stamp(start)}　${field("label")}</button>`;
+      } else if (kind === "article") {
+        if (typeof n.body !== "string" || !n.body.trim())
+          throw Error("Missing article body");
+        articles++;
+        media = `<div class="reading" tabindex="0">${esc(n.body)}</div>`;
+        control = "";
       } else {
         media = gallery(id, n.count);
         control = '<button class="open">放大图集　↗</button>';
       }
-      const remote = provider.link?.(x);
-      const url = remote || id + ".mp4";
+      const remote = provider.url;
+      const url =
+        remote ||
+        (kind === "article" ? null : id + (n.video ? ".mp4" : "-0.jpg"));
       const caption = [provider.label, n.author, n.title]
         .filter(Boolean)
         .map(esc)
@@ -91,11 +107,11 @@ module.exports = ({ date, profile }, scan, notes, entries) => {
       const transcript = n.transcript
         ? `<details class="transcript"><summary>查看已有转写</summary><p>${esc(n.transcript)}</p></details>`
         : "";
-      return `<article id="n${i + 1}" data-v="${!!n.video}" data-id="${x.source && x.source !== "xiaohongshu" ? key(x) : n.id}">
- <div class="m">${media}</div><div class="copy"><div class="meta"><b>${String(i + 1).padStart(2, "0")}</b>　${field("tag")}　/　${n.video ? "视频 " + stamp(n.duration) : "图集 " + n.count + " 张"}</div>
+      return `<article id="n${i + 1}" data-kind="${kind}" data-id="${esc(provider.bareBookmark ? n.id : key(x))}">
+ <div class="m">${media}</div><div class="copy"><div class="meta"><b>${String(i + 1).padStart(2, "0")}</b>　${field("tag")}　/　${n.video ? (provider.sample ? "无声片段 " : "视频 ") + stamp(n.duration) : kind === "article" ? "文章" : "图集 " + n.count + " 张"}</div>
  <h2>${field("title")}</h2><p>${field("summary")}</p><p class="idea">${field("idea")}</p>
  ${transcript}<div class="actions">${control}<button class="save" aria-pressed="false">＋ 留下</button></div>
- <a class="source" target="_blank" rel="noreferrer" href="${esc(url)}">${caption}　/　${remote ? "原帖" : "本地原片"} ↗</a></div></article>`;
+ ${url ? `<a class="source" target="_blank" rel="noreferrer" href="${esc(url)}">${caption}　/　${remote ? "原帖" : provider.sample ? "采样片段" : "本地原片"} ↗</a>` : `<span class="source">${caption}</span>`}</div></article>`;
     })
     .join("");
   const vars = {
@@ -104,12 +120,15 @@ module.exports = ({ date, profile }, scan, notes, entries) => {
       .toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })
       .toUpperCase(),
     name: esc(profile?.name || "LOCAL"),
-    sources: [...labels].join(" + "),
+    sources: [...labels].map(esc).join(" + "),
     scanned: scan.length,
     checked: Object.keys(notes).length,
     total: entries.length,
     videos,
-    galleries: entries.length - videos,
+    galleries: entries.length - videos - articles,
+    articleFilter: articles
+      ? `<button data-filter="article">文章 ${articles}</button>`
+      : "",
     rows,
   };
   const html = fs

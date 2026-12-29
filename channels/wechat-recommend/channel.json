@@ -1,0 +1,8 @@
+{
+  "apiVersion": 1,
+  "label": "视频号直推",
+  "usage": "Default for 视频号 / WeChat Channels recommendations. Managed Mac setup: UNSCROLL_MANAGED_PROXY=1 unscroll scan --source wechat-recommend. Open 推荐 once when OPEN_CHANNELS_NOW appears. On RECONNECT_CHANNELS_ONCE recover the stale native session once before any requests. Downloads this batch, then restores Wi-Fi HTTP and HTTPS before editorial work. No scrolling or history. Stop at restrictions.",
+  "maxLimit": 100,
+  "defaultLimit": 100,
+  "tag": "视频号推荐"
+}

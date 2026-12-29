@@ -1,7 +1,7 @@
 {
  "name": "unscroll",
- "version": "0.2.0",
- "description": "Local daily digests for Xiaohongshu, WeChat Channels archives and MP4 folders with a Codex skill",
+ "version": "0.3.0",
+ "description": "Local daily digests from pluggable video, gallery and article channels with a Codex skill",
  "license": "MIT",
  "type": "module",
  "repository": "github:SonghaiFan/unscroll",
@@ -9,12 +9,19 @@
   "node": ">=22.13"
  },
  "files": [
+  "CHANNELS.md",
   "bin/*.mjs",
   "src/*.mjs",
   "src/*.cjs",
+  "channels/*/channel.json",
+  "channels/*/README.md",
+  "channels/**/*.mjs",
+  "!channels/**/*.test.mjs",
+  "channels/**/*.swift",
   "ui/layout.css",
   "ui/template.html",
   "skills/unscroll/SKILL.md",
+  "skills/unscroll/references/*.md",
   "skills/unscroll/agents/openai.yaml"
  ],
  "bin": {

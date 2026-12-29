@@ -42,24 +42,6 @@ export function catalogue(text) {
   );
 }
 
-async function channelsIndex(filename) {
-  const { DatabaseSync } = await import("node:sqlite");
-  const db = new DatabaseSync(filename, { readOnly: true });
-  const byFile = new Map();
-  try {
-    const sql = `SELECT d.name, d.size, CAST(c.external_id AS TEXT) AS id
-    FROM download_resource d JOIN content c ON c.id=d.content_id
-    WHERE c.type='video' AND c.platform_id='wxchannels' AND d.kind='video/mp4'`;
-    for (const { name, size, id } of db.prepare(sql).all()) {
-      if (!/^\d{1,32}$/.test(id)) continue;
-      const key = name + "\0" + size;
-      byFile.set(key, byFile.has(key) && byFile.get(key) !== id ? null : id);
-    }
-  } finally {
-    db.close();
-  }
-  return byFile;
-}
 function regular(file) {
   return fs.lstatSync(file, { throwIfNoEntry: false })?.isFile();
 }
@@ -74,7 +56,10 @@ function textFor(root, csv, filename, row) {
   }
   return row.text?.trim() || "";
 }
-export async function scanFolder(source, { input, csv, db, author }) {
+export async function scanFolder(
+  source,
+  { input, csv, author, indexByFile, cleanTitle = (s) => s },
+) {
   if (!input)
     throw Error(
       "Missing --input folder or configured source path for " + source,
@@ -85,8 +70,6 @@ export async function scanFolder(source, { input, csv, db, author }) {
     csv || regular(index)
       ? catalogue(fs.readFileSync(index, "utf8"))
       : new Map();
-  const wx =
-    source === "wechat-channels" && db ? await channelsIndex(db) : new Map();
   const files = [];
   for (const file of fs.readdirSync(root, { withFileTypes: true })) {
     if (
@@ -101,7 +84,7 @@ export async function scanFolder(source, { input, csv, db, author }) {
     if (!size) continue;
     const row = rows.get(name) || {};
     const title = row.title?.trim();
-    const platformId = wx.get(name + "\0" + size);
+    const platformId = indexByFile?.get(name + "\0" + size);
     const id =
       platformId ||
       createHash("sha256")
@@ -124,10 +107,7 @@ export async function scanFolder(source, { input, csv, db, author }) {
       title:
         title && title !== "Untitled"
           ? title
-          : name
-              .slice(0, -4)
-              .replace(/_xWT\d+(?:\(\d+\))?$/i, "")
-              .trim() || name,
+          : cleanTitle(name.slice(0, -4)).trim() || name,
     });
   }
   return files.sort(

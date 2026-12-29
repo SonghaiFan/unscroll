@@ -2,7 +2,8 @@
 !/.gitignore
 !/README.md
 !/LICENSE
-!/package*.json
+!/package.json
+!/package-lock.json
 !/bin/
 !/bin/*.mjs
 !/src/
@@ -16,5 +17,24 @@
 !/skills/
 !/skills/unscroll/
 !/skills/unscroll/SKILL.md
+!/skills/unscroll/references/
+!/skills/unscroll/references/*.md
 !/skills/unscroll/agents/
 !/skills/unscroll/agents/openai.yaml
+!/channels/
+!/channels/**/
+!/channels/*/channel.json
+!/channels/**/*.mjs
+!/channels/**/*.swift
+!/channels/**/*.md
+!/CHANNELS.md
+# Never publish runtime artifacts through a nested source allowlist.
+.local/
+node_modules/
+.env*
+*.log
+*.db*
+*.sqlite*
+cookies*
+*.pem
+*.key

@@ -1,0 +1,12 @@
+{
+  "apiVersion": 1,
+  "label": "视频号",
+  "usage": "Existing Channels archive: `unscroll scan --source wechat-channels --limit 10000`. Use the configured path, or specify `--input` for the requested directory. This is local import. Do not launch WeChat or a downloader.",
+  "flags": [
+    "input",
+    "csv",
+    "author",
+    "db"
+  ],
+  "tag": "本地视频"
+}

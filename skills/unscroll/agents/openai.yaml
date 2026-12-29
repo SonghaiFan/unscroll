@@ -1,6 +1,6 @@
 interface:
   display_name: "Unscroll"
-  short_description: "将小红书推荐、视频号本地存档与 MP4 整理成带分镜和图集的每日简报"
-  default_prompt: "用 $unscroll 帮我刷一下小红书，生成今天的个人简报。"
+  short_description: "从视频号或小红书推荐生成带视频分镜和图集的个人每日简报"
+  default_prompt: "用 $unscroll 帮我刷一下视频号和小红书，合成今天的 Daily Digest。"
 policy:
   allow_implicit_invocation: true
