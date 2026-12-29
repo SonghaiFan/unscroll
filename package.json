@@ -1,0 +1,12 @@
+{
+ "name":"unscroll",
+ "version":"0.1.0",
+ "description":"Local Xiaohongshu daily digest with video contact sheets and a Codex skill",
+ "license":"MIT",
+ "type":"module",
+ "repository":"github:SonghaiFan/unscroll",
+ "engines":{"node":">=22.13"},
+ "files":["bin/*.mjs","src/*.mjs","src/*.cjs","ui/layout.css","ui/template.html","skills/unscroll/SKILL.md","skills/unscroll/agents/openai.yaml"],
+ "bin":{"unscroll":"bin/unscroll.mjs"},
+ "scripts":{"test":"node --test"}
+}

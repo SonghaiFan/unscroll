@@ -1,0 +1,49 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Unscroll · {{date}} 每日精选</title>
+<link rel="stylesheet" href="layout.css">
+<main><header><h1>Unscroll <small>DAILY DIGEST</small></h1><aside><span>{{date}}　{{day}}　/　MELBOURNE</span><span>小红书　{{scanned}} → {{total}}</span><span>{{name}}</span></aside></header>
+<nav><button data-filter="all" class="active">全部 {{total}}</button><button data-filter="short">一分钟</button><button data-filter="video">视频 {{videos}}</button><button data-filter="gallery">图集 {{galleries}}</button><button data-filter="saved">留下 0</button><span>点时间帧播放　/　点图片放大</span></nav>
+{{rows}}<p id="empty" hidden>还没留下内容。点「＋ 留下」，把想再看的条目放到这里。</p>
+<footer>按标题初筛 {{scanned}} 条，读取 {{checked}} 条候选的详情。摘要依据作者分享和画面，箭头标记的是给你的建议。原帖链接可能过期。留下的条目仅保存在当前浏览器，不会操作小红书账号。　<a href="#">回到顶部 ↑</a></footer></main>
+<dialog><img alt="原帖配图"><div class="bar"><button id="prev">← 上一张</button><span></span><button id="next">下一张 →</button><button id="close">关闭 ×</button></div></dialog>
+<script>
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],key='unscroll.{{date}}'
+let saved=new Set(),filter='all'
+try{saved=new Set(JSON.parse(localStorage.getItem(key)||'[]'))}catch{}
+function refresh(){
+ all('article').forEach((a,i)=>{
+ let has=saved.has(a.dataset.id),b=a.querySelector('.save')
+ b.textContent=has?'✓ 已留下':'＋ 留下';b.setAttribute('aria-pressed',has)
+ a.hidden=filter==='gallery'?a.dataset.v==='true':filter==='short'?i>=3:filter==='saved'?!has:filter==='video'?a.dataset.v!=='true':false
+ if(a.hidden)a.querySelector('video')?.pause()
+ })
+ $('[data-filter=saved]').textContent='留下 '+saved.size
+ $('#empty').hidden=filter!=='saved'||saved.size>0
+}
+all('nav button').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;all('nav button').forEach(n=>n.classList.toggle('active',n===b));refresh();window.scrollTo(0,0)})
+all('.save').forEach(b=>b.onclick=()=>{let id=b.closest('article').dataset.id;saved.has(id)?saved.delete(id):saved.add(id);try{localStorage.setItem(key,JSON.stringify([...saved]))}catch{}refresh()})
+all('video').forEach(v=>{
+ let stop=0
+ v.onplay=()=>all('video').forEach(o=>{if(o!==v)o.pause()})
+ v.ontimeupdate=()=>{if(stop&&v.currentTime>=stop){stop=0;v.pause()}}
+ const a=v.closest('article'),grid=a.querySelector('.frames'),player=a.querySelector('.player'),play=a.querySelector('.play')
+ let origin
+ function start(b,t,end){
+   origin=b;stop=end;grid.hidden=true;player.hidden=false
+   v.currentTime=t;v.play()
+   player.scrollIntoView({block:'center'})
+ }
+ play.onclick=()=>start(play,+play.dataset.t,+play.dataset.end)
+ grid.querySelectorAll('.frame').forEach(b=>b.onclick=()=>start(b,+b.dataset.time,0))
+ a.querySelector('.back').onclick=()=>{
+   v.pause();stop=0;player.hidden=true;grid.hidden=false
+   origin.focus({preventScroll:true});grid.scrollIntoView({block:'center'})
+ }
+})
+let d=$('dialog'),data,pos
+function show(step){pos=(pos+step+Number(data.count))%Number(data.count);$('dialog img').src=data.id+'-'+pos+'.jpg';$('.bar span').textContent=(pos+1)+' / '+data.count}
+all('.pic,.open').forEach(b=>b.onclick=()=>{all('video').forEach(v=>v.pause());data=(b.matches('.pic')?b:b.closest('article').querySelector('.pic')).dataset;pos=+data.start;show(0);d.showModal()})
+$('#prev').onclick=()=>show(-1);$('#next').onclick=()=>show(1);$('#close').onclick=()=>d.close()
+d.onkeydown=e=>{if(e.key==='ArrowLeft')show(-1);if(e.key==='ArrowRight')show(1)}
+refresh()
+</script></html>
