@@ -345,3 +345,22 @@ dialog::backdrop {
 .copy {
   overflow-wrap: anywhere;
 }
+.transcript {
+  border-top: var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+.transcript summary {
+  cursor: pointer;
+  padding: 8px 16px;
+}
+.transcript p {
+  white-space: pre-wrap;
+  max-height: 240px;
+  overflow: auto;
+}
+@media (max-width: 960px) {
+  aside span:first-child {
+    display: none;
+  }
+}

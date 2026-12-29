@@ -1,5 +1,6 @@
 const fs = require("node:fs"),
   path = require("node:path");
+const { platform, key } = require("./platforms.cjs");
 const ui = (file) => path.join(__dirname, "..", "ui", file);
 const esc = (s) =>
   String(s)
@@ -36,6 +37,7 @@ module.exports = ({ date, profile }, scan, notes, entries) => {
   )
     throw Error("Invalid issue");
   const used = new Set();
+  const labels = new Set();
   let videos = 0;
   const rows = entries
     .map((entry, i) => {
@@ -47,11 +49,13 @@ module.exports = ({ date, profile }, scan, notes, entries) => {
         !x ||
         !n ||
         x.id !== n.id ||
-        !/^(?:[0-9a-f]{24})$/.test(n.id) ||
-        used.has(n.id)
+        (n.source ?? "xiaohongshu") !== (x.source ?? "xiaohongshu") ||
+        used.has(key(x))
       )
         throw Error("Invalid or repeated selection: " + id);
-      used.add(n.id);
+      const provider = platform(x);
+      labels.add(provider.label);
+      used.add(key(x));
       const field = (k) => {
         if (typeof entry[k] !== "string" || !entry[k].trim())
           throw Error("Missing " + k + " for #" + id);
@@ -78,17 +82,20 @@ module.exports = ({ date, profile }, scan, notes, entries) => {
         media = gallery(id, n.count);
         control = '<button class="open">放大图集　↗</button>';
       }
-      const url =
-        "https://www.rednote.com/explore/" +
-        n.id +
-        "?xsec_token=" +
-        encodeURIComponent(x.token) +
-        "&xsec_source=";
-      return `<article id="n${i + 1}" data-v="${!!n.video}" data-id="${n.id}">
+      const remote = provider.link?.(x);
+      const url = remote || id + ".mp4";
+      const caption = [provider.label, n.author, n.title]
+        .filter(Boolean)
+        .map(esc)
+        .join(" · ");
+      const transcript = n.transcript
+        ? `<details class="transcript"><summary>查看已有转写</summary><p>${esc(n.transcript)}</p></details>`
+        : "";
+      return `<article id="n${i + 1}" data-v="${!!n.video}" data-id="${x.source && x.source !== "xiaohongshu" ? key(x) : n.id}">
  <div class="m">${media}</div><div class="copy"><div class="meta"><b>${String(i + 1).padStart(2, "0")}</b>　${field("tag")}　/　${n.video ? "视频 " + stamp(n.duration) : "图集 " + n.count + " 张"}</div>
  <h2>${field("title")}</h2><p>${field("summary")}</p><p class="idea">${field("idea")}</p>
- <div class="actions">${control}<button class="save" aria-pressed="false">＋ 留下</button></div>
- <a class="source" target="_blank" rel="noreferrer" href="${esc(url)}">小红书 · ${esc(n.author)}　/　${esc(n.title)} ↗</a></div></article>`;
+ ${transcript}<div class="actions">${control}<button class="save" aria-pressed="false">＋ 留下</button></div>
+ <a class="source" target="_blank" rel="noreferrer" href="${esc(url)}">${caption}　/　${remote ? "原帖" : "本地原片"} ↗</a></div></article>`;
     })
     .join("");
   const vars = {
@@ -97,6 +104,7 @@ module.exports = ({ date, profile }, scan, notes, entries) => {
       .toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" })
       .toUpperCase(),
     name: esc(profile?.name || "LOCAL"),
+    sources: [...labels].join(" + "),
     scanned: scan.length,
     checked: Object.keys(notes).length,
     total: entries.length,

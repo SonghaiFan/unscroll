@@ -74,28 +74,7 @@ export async function media(n, id, video) {
     const file = id + ".mp4";
     await download(m.masterUrl, file, 180e6);
     if (fs.statSync(file).size !== m.size) throw Error("Incomplete video");
-    const { duration } = probe(file);
-    if (!(duration > 0)) throw Error("Invalid duration");
-    fs.mkdirSync("frames", { recursive: true });
-    ff(
-      file,
-      "-vf",
-      "fps=12/" + duration + ",scale=560:-2",
-      "-frames:v",
-      "12",
-      "-q:v",
-      "3",
-      "frames/" + id + "-%02d.jpg",
-    );
-    ff(
-      file,
-      "-vf",
-      "fps=12/" + duration + ",scale=260:-2,tile=4x3",
-      "-frames:v",
-      "1",
-      id + "-grid.jpg",
-    );
-    return { duration: +duration };
+    return prepareVideo(file, id);
   }
   const images = n.imageList;
   if (!images?.length || images.length > 50)
@@ -103,4 +82,30 @@ export async function media(n, id, video) {
   for (const [i, x] of images.entries())
     await download(x.urlDefault || x.urlPre, id + "-" + i + ".jpg", 12e6);
   return { count: images.length };
+}
+
+export function prepareVideo(file, id) {
+  const { duration } = probe(file);
+  if (!Number.isFinite(+duration) || !(duration > 0))
+    throw Error("Invalid duration");
+  fs.mkdirSync("frames", { recursive: true });
+  ff(
+    file,
+    "-vf",
+    "fps=12/" + duration + ",scale=560:-2",
+    "-frames:v",
+    "12",
+    "-q:v",
+    "3",
+    "frames/" + id + "-%02d.jpg",
+  );
+  ff(
+    file,
+    "-vf",
+    "fps=12/" + duration + ",scale=260:-2,tile=4x3",
+    "-frames:v",
+    "1",
+    id + "-grid.jpg",
+  );
+  return { duration: +duration };
 }

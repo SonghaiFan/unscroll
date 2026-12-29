@@ -4,8 +4,8 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
-import { session, collect, detail } from "../src/source.mjs";
-import { media } from "../src/media.mjs";
+import { discover, fetchItems, published } from "../src/adapters.mjs";
+import platforms from "../src/platforms.cjs";
 import render from "../src/render.cjs";
 process.umask(0o077);
 const base = resolve(
@@ -25,11 +25,14 @@ function integer(n, max) {
     throw Error("Expected an integer from 1 to " + max);
   return +n;
 }
-const usage = `Unscroll 0.1.0 • Xiaohongshu
+const usage = `Unscroll 0.2.0 • Xiaohongshu / WeChat Channels / Local MP4
   unscroll doctor
   unscroll login [xiaohongshu]
   unscroll run [--limit 134] [--top 10] [--open]
   unscroll scan [--limit 134] [--batches 5]
+  scan/run: --source SOURCE[,SOURCE] [--input FOLDER]
+            [--csv FILE] [--db FILE] [--author NAME] [--include-seen]
+  sources: xiaohongshu (default), wechat-channels, local
   unscroll fetch --dir PATH 1 4 9
   unscroll digest --dir PATH [--stdin] [--open]
   unscroll open [--dir PATH]`;
@@ -40,6 +43,12 @@ async function main() {
   } = parseArgs({
     allowPositionals: true,
     options: {
+      source: { type: "string" },
+      input: { type: "string" },
+      csv: { type: "string" },
+      db: { type: "string" },
+      author: { type: "string" },
+      "include-seen": { type: "boolean" },
       stdin: { type: "boolean" },
       dir: { type: "string" },
       limit: { type: "string" },
@@ -80,11 +89,44 @@ async function main() {
       timeZone: "Australia/Melbourne",
     }).format(new Date());
     fs.mkdirSync(archive, { recursive: true });
+    const sources = [
+      ...new Set(
+        (o.source || (o.input ? "local" : "xiaohongshu"))
+          .split(",")
+          .map((s) => s.trim()),
+      ),
+    ];
+    if (
+      sources.includes("local") &&
+      sources.includes("wechat-channels") &&
+      [o.input, o.csv, o.db, o.author].some(Boolean)
+    )
+      throw Error(
+        "Configure separate local folders in sources.json when combining two folder sources",
+      );
+    const limit = integer(
+      o.limit || 134,
+      sources.includes("xiaohongshu") ? 200 : 10000,
+    );
+    const configs = has(join(base, "sources.json"))
+      ? read(join(base, "sources.json"))
+      : {};
+    const options = { home, limit, batches: integer(o.batches || 5, 6) };
+    for (const k of ["input", "csv", "db"])
+      if (o[k]) options[k] = resolve(o[k]);
+    if (o.author) options.author = o.author;
+    const list = await discover(
+      sources,
+      options,
+      configs,
+      o["include-seen"] ? new Set() : published(archive),
+    );
+    if (!list.length)
+      throw Error(
+        "No new items. Check input or use --include-seen to revisit an archive.",
+      );
     dir = fs.mkdtempSync(join(archive, date + "-"));
     process.chdir(dir);
-    const limit = integer(o.limit || 134, 200),
-      batches = integer(o.batches || 5, 6);
-    const list = await session(home, (api) => collect(api, limit, batches));
     save("scan.json", list);
     const profile = has(join(base, "profile.json"))
       ? read(join(base, "profile.json"))
@@ -100,6 +142,10 @@ async function main() {
         number: i + 1,
         title: x.title,
         video: x.video,
+        source: x.source,
+        origin: x.origin,
+        categories: x.categories,
+        hasTranscript: !!x.transcript,
         score: score(x),
       }))
       .sort((a, b) => b.score - a.score);
@@ -108,6 +154,10 @@ async function main() {
       JSON.stringify({
         dir,
         scanned: list.length,
+        sources: Object.fromEntries(
+          sources.map((s) => [s, list.filter((x) => x.source === s).length]),
+        ),
+        transcripts: list.filter((x) => x.transcript).length,
         brief: join(dir, "brief.json"),
       }),
     );
@@ -125,35 +175,15 @@ async function main() {
       throw Error("Choose 1–20 note numbers");
     const notes = has("notes.json") ? read("notes.json") : {};
     const pending = numbers.filter((i) => !notes[i]);
-    if (pending.length)
-      await session(home, async (api) => {
-        for (const i of pending) {
-          const x = list[i - 1],
-            n = await detail(api, x);
-          const entry = {
-            number: i,
-            id: x.id,
-            title: n.title || x.title,
-            author: n.user?.nickname || n.user?.nickName || "",
-            body: n.desc || "",
-            video: x.video,
-          };
-          try {
-            Object.assign(entry, await media(n, i, x.video));
-          } catch (e) {
-            console.error(
-              "Media unavailable for #" + i + ": " + e.message.split("\n")[0],
-            );
-            continue;
-          }
-          notes[i] = entry;
-          save("notes.json", notes);
-          console.log(
-            "#" + i,
-            entry.video ? entry.duration + "s" : entry.count + " images",
-          );
-        }
-      });
+    await fetchItems(home, list, pending, (i, entry) => {
+      notes[i] = entry;
+      save("notes.json", notes);
+      console.log(
+        "#" + i,
+        entry.source,
+        entry.video ? entry.duration + "s" : entry.count + " images",
+      );
+    });
     if (!numbers.some((i) => notes[i]))
       throw Error("No usable media for selection");
     if (cmd === "fetch") return;
@@ -163,10 +193,14 @@ async function main() {
         const n = notes[i];
         return {
           number: i,
-          tag: "原帖摘录",
+          tag: n.transcript
+            ? "转写摘录"
+            : n.source === "xiaohongshu"
+              ? "原帖摘录"
+              : "本地视频",
           title: n.title || "无标题",
           summary: n.body.slice(0, 180) || "本条没有文字说明，请查看原始画面。",
-          idea: "仅展示作者原文，未生成 AI 摘要。",
+          idea: "仅展示已有内容，未生成 AI 摘要。",
           ...(n.video
             ? { start: 0, end: Math.min(12, n.duration), label: "开头片段" }
             : {}),
@@ -178,11 +212,11 @@ async function main() {
     const selection = o.stdin
       ? JSON.parse(fs.readFileSync(0, "utf8"))
       : read("selection.json");
-    render(
-      read("brief.json"),
-      read("scan.json"),
-      read("notes.json"),
-      selection,
+    const scan = read("scan.json");
+    render(read("brief.json"), scan, read("notes.json"), selection);
+    save(
+      "included.json",
+      selection.map((x) => platforms.key(scan[x.number - 1])),
     );
     if (o.stdin) save("selection.json", selection);
     fs.mkdirSync(archive, { recursive: true });

@@ -1,10 +1,10 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
 <title>Unscroll · {{date}} 每日精选</title>
 <link rel="stylesheet" href="layout.css">
-<main><header><h1>Unscroll <small>DAILY DIGEST</small></h1><aside><span>{{date}}　{{day}}　/　MELBOURNE</span><span>小红书　{{scanned}} → {{total}}</span><span>{{name}}</span></aside></header>
+<main><header><h1>Unscroll <small>DAILY DIGEST</small></h1><aside><span>{{date}}　{{day}}　/　MELBOURNE</span><span>{{sources}}　{{scanned}} → {{total}}</span><span>{{name}}</span></aside></header>
 <nav><button data-filter="all" class="active">全部 {{total}}</button><button data-filter="short">一分钟</button><button data-filter="video">视频 {{videos}}</button><button data-filter="gallery">图集 {{galleries}}</button><button data-filter="saved">留下 0</button><span>点时间帧播放　/　点图片放大</span></nav>
 {{rows}}<p id="empty" hidden>还没留下内容。点「＋ 留下」，把想再看的条目放到这里。</p>
-<footer>按标题初筛 {{scanned}} 条，读取 {{checked}} 条候选的详情。摘要依据作者分享和画面，箭头标记的是给你的建议。原帖链接可能过期。留下的条目仅保存在当前浏览器，不会操作小红书账号。　<a href="#">回到顶部 ↑</a></footer></main>
+<footer>本期扫描 {{scanned}} 条，读取 {{checked}} 条候选的详情。转写可能有误，箭头标记的是给你的建议。原帖链接可能过期。留下的条目仅保存在当前浏览器，不会操作平台账号。　<a href="#">回到顶部 ↑</a></footer></main>
 <dialog><img alt="原帖配图"><div class="bar"><button id="prev">← 上一张</button><span></span><button id="next">下一张 →</button><button id="close">关闭 ×</button></div></dialog>
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],key='unscroll.{{date}}'
